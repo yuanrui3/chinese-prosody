@@ -40,10 +40,13 @@ def stratum(marker):
     raise ValueError(f'unmapped Tang court marker: {marker}')
 
 
-def reserve_archive(root, study, reserved):
+def reserve_archive(root, study, reserved, *, include_original_screen=True, expected_works=16):
     authors, titles, spans, files, key, revisions, missing = reserved
     archive = root / 'results' / study
-    for directory in (archive / 'inputs', archive / 'screening-original' / 'inputs'):
+    folders = [archive / 'inputs']
+    if include_original_screen:
+        folders.append(archive / 'screening-original' / 'inputs')
+    for directory in folders:
         seal = directory / 'source-seal.json'
         hashes = json.loads(seal.read_bytes())
         for name, expected in hashes.items():
@@ -51,7 +54,7 @@ def reserve_archive(root, study, reserved):
                 raise ValueError(f'Changed previous source input: {directory}/{name}')
         files[str(seal.relative_to(root))] = digest(seal.read_bytes())
         roster = json.loads((directory / 'sources.json').read_bytes())['works']
-        if len({w['author'] for w in roster}) != 16:
+        if len(roster) != expected_works or len({w['author'] for w in roster}) != expected_works:
             raise ValueError(f'Incomplete previous work roster in {directory}')
         for w in roster:
             authors.add(key(w['author']))
@@ -61,6 +64,11 @@ def reserve_archive(root, study, reserved):
             titles.add(key(base_title(name)))
             revisions.add(revision)
             witness = directory / 'editions' / f'{revision}.wiki'
+            if not witness.is_file():
+                unavailable = str(witness.relative_to(root))
+                if unavailable not in missing:
+                    missing.append(unavailable)
+                continue
             match = re.search(FIELD % 'author', witness.read_text(), re.I)
             if match and re.fullmatch(r'[\u3400-\u9fff]{2,5}', match[1].strip()):
                 authors.add(key(match[1].strip()))
@@ -75,7 +83,7 @@ def previous(root, run, minimum_span=12):
     return authors, titles, {s for s in spans if len(s) >= minimum_span}, files, key, revisions, missing
 
 
-def build_rows(wid, author, genre, groups, key, count=TARGETS):
+def build_rows(wid, author, genre, groups, key, count=TARGETS, all_eligible=False):
     rows = []
     for paragraph, group in enumerate(groups, 1):
         for text in group:
@@ -88,8 +96,9 @@ def build_rows(wid, author, genre, groups, key, count=TARGETS):
     if len(candidates) < count:
         label = 'six' if count == 6 else str(count)
         raise ValueError(f'fewer than {label} unique complete sentences of six or more characters')
-    for j in range(count):
-        rows[candidates[(2*j+1) * len(candidates) // (2*count)]]['target'] = True
+    selected = candidates if all_eligible else [candidates[(2*j+1)*len(candidates)//(2*count)] for j in range(count)]
+    for index in selected:
+        rows[index]['target'] = True
     return rows
 
 
@@ -109,11 +118,10 @@ def read_work(raw, name, genre):
     return author, title, edition, groups
 
 
-def indexed_titles(catalog, volume):
+def catalogue_credits(catalog):
     """Traverse the actual author block before issuing any per-work network request."""
     raw = catalog.read_text()
     heads = list(re.finditer(r'^([=]+)[ \t]*([^=\n]+?)[ \t]*\1[ \t]*$', raw, re.M))
-    result = []
     for i, head in enumerate(heads):
         name = head[2].strip()
         match = re.fullmatch(r'\[\[Author:([^|\]]+)(?:\|[^\]]+)?\]\]', name, re.I)
@@ -123,13 +131,22 @@ def indexed_titles(catalog, volume):
         end = next((h.start() for h in heads[i+1:] if len(h[1]) <= len(head[1])), len(raw))
         block = raw[head.end():end]
         for page in re.findall(r'^\s*\{\{:([^{}]+)\}\}\s*$', block, re.M):
-            form = title_genre(page)
-            if form in DISCURSIVE or form == '賦':
-                result.append((page, author, volume, 'fu' if form == '賦' else 'prose'))
+            yield page, author
+
+
+def indexed_titles(catalog, volume):
+    result = []
+    for page, author in catalogue_credits(catalog):
+        form = title_genre(page)
+        if form in DISCURSIVE or form == '賦':
+            result.append((page, author, volume, 'fu' if form == '賦' else 'prose'))
     return result
 
 
-def acquire(root, run, *, count=TARGETS, reserve=previous, volume_offset=183, check_exact=False):
+def acquire(root, run, *, count=TARGETS, reserve=previous, volume_offset=183,
+            check_exact=False, pair_count=PAIRS, volume_step=131, check_windows=False,
+            screen_work=None, all_eligible=False, allow_exhaustion=False, volume_order=None,
+            date_work=None, date_stratum=None, catalogue_cache=None):
     out = run / 'inputs'
     catalogs, editions = out / 'catalog', out / 'editions'
     for p in (catalogs, editions):
@@ -140,15 +157,22 @@ def acquire(root, run, *, count=TARGETS, reserve=previous, volume_offset=183, ch
     reserved = dict(authors=len(authors), titles=len(titles), long_spans=sum(len(s) >= 12 for s in protected), revisions=len(old_revs))
     # Long spans may include whole paragraphs from earlier studies.
     long_spans = {s for s in protected if len(s) >= 12}
+    windows = {s[i:i+12] for s in long_spans for i in range(len(s)-11)} if check_windows else set()
     existing = {}
     for p in sorted((root / 'results').glob('*/inputs/catalog/*.wiki')):
         if run not in p.parents and p.stem.split('-')[0].isdecimal():
+            existing.setdefault(int(p.stem.split('-')[0]), p)
+    if catalogue_cache is not None:
+        for p in sorted(catalogue_cache.glob('*.wiki')):
             existing.setdefault(int(p.stem.split('-')[0]), p)
     manifest_file = out / 'fetched-revisions.json'
     fetched = json.loads(manifest_file.read_bytes()) if manifest_file.exists() else {}
     pending = defaultdict(lambda: {'fu': deque(), 'prose': deque()})
     pairs, log, seen = [], [], set()
-    rotation = [120 + (volume_offset + 131*i) % 680 for i in range(680)]
+    rotation = (volume_order if volume_order is not None else
+                [120 + (volume_offset + volume_step*i) % 680 for i in range(680)])
+    if not rotation or len(set(rotation)) != len(rotation):
+        raise ValueError('The volume order must visit every specified volume once.')
     volumes = [v for v in rotation if v not in DESIGN_VOLUMES]
     for start in range(0, len(volumes), 50):
         chunk = volumes[start:start+50]
@@ -168,8 +192,9 @@ def acquire(root, run, *, count=TARGETS, reserve=previous, volume_offset=183, ch
                     continue
                 seen.add(page)
                 try:
-                    period = period_evidence(raw_catalogs[v], author, page, page, v)
-                    period.update(catalog_revision=int(paths[v].stem.split('-')[1]), stratum=stratum(period['marker']))
+                    period = (date_work or period_evidence)(raw_catalogs[v], author, page, page, v)
+                    period.update(catalog_revision=int(paths[v].stem.split('-')[1]),
+                                  stratum=(date_stratum or stratum)(period['marker']))
                     options.append((page, author, v, genre, period))
                 except ValueError as exc:
                     log.append([page, str(exc)])
@@ -186,14 +211,20 @@ def acquire(root, run, *, count=TARGETS, reserve=previous, volume_offset=183, ch
                     if revision is None or revision in old_revs:
                         raise ValueError('missing or reserved witness revision')
                     path = editions / f'{revision}.wiki'
-                    author, title, edition, groups = read_work(path.read_text(), name, genre)
+                    raw = path.read_text()
+                    author, title, edition, groups = read_work(raw, name, genre)
                     if author != expected_author or int(edition.split('卷')[-1]) != v:
                         raise ValueError('catalogue author or edition disagrees with work')
+                    if screen_work is not None:
+                        screen_work(raw, name, title, genre, groups, period)
                     sentences = [key(t) for g in groups for t in g]
                     arms = {key(a) for g in groups for t in g for a in t.split('；')}
                     if check_exact and any(t in protected for t in sentences if len(t) >= 6):
                         raise ValueError('identical earlier sentence')
-                    if any(t in p for t in set(sentences) | arms if len(t) >= 12 for p in long_spans):
+                    candidate_windows = {s[i:i+12] for s in sentences for i in range(len(s)-11)} if check_windows else set()
+                    if check_windows and not windows.isdisjoint(candidate_windows):
+                        raise ValueError('shared sequence of twelve or more written characters')
+                    if not check_windows and any(t in p for t in set(sentences) | arms if len(t) >= 12 for p in long_spans):
                         raise ValueError('previous long sentence or semicolon arm')
                     build_rows('screen', author, genre, groups, key, count)
                     card = dict(author=author, title=title, page=name, genre=genre, form=title_genre(title),
@@ -206,6 +237,7 @@ def acquire(root, run, *, count=TARGETS, reserve=previous, volume_offset=183, ch
                     long_spans.update(''.join(key(t) for t in group) for group in groups)
                     if check_exact:
                         protected.update(sentences)
+                    windows.update(candidate_windows)
                     pool = pending[period['stratum']]
                     pool[genre].append((card, groups))
                     if pool['fu'] and pool['prose']:
@@ -216,29 +248,33 @@ def acquire(root, run, *, count=TARGETS, reserve=previous, volume_offset=183, ch
                 except ValueError as exc:
                     reason = str(exc)
                 log.append([name, reason])
-                if len(pairs) == PAIRS:
+                if len(pairs) == pair_count:
                     break
-            if len(pairs) == PAIRS:
+            if len(pairs) == pair_count:
                 break
-        if len(pairs) == PAIRS:
+        if len(pairs) == pair_count:
             break
-    if len(pairs) != PAIRS:
+    if len(pairs) != pair_count and not (allow_exhaustion and pairs):
         save(out / 'incomplete-source-screen.json', log)
         raise ValueError(f'Only {len(pairs)} era-matched author pairs')
     works, corpus = [], []
     for pair_id, pair in enumerate(pairs, 1):
         for card, groups in pair:
             wid = f'W{len(works)+1:02}'
-            rows = build_rows(wid, card['author'], card['genre'], groups, key, count)
-            works.append(dict(card, work_id=wid, period_pair=pair_id,
+            rows = build_rows(wid, card['author'], card['genre'], groups, key, count, all_eligible)
+            works.append(dict(card, work_id=wid, period_pair=pair_id, targets=sum(r['target'] for r in rows),
                               sentences_with_length_matched_clauses=sum(balanced(r['text']) for r in rows)))
             corpus.extend(rows)
     reading, blind_key = blind_packet(corpus)
     for name, data in [('corpus.json', corpus), ('reading.json', reading), ('reader-key.json', blind_key)]:
         save(out / name, data)
-    save(out / 'sources.json', dict(works=works, screened=log, reserved=reserved, earlier_files=prior,
-                                    unavailable_previous_editions=missing, catalogs={
-                                        p.name:digest(p.read_bytes()) for p in sorted(catalogs.glob('*.wiki'))}))
+    manifest = dict(works=works, screened=log, reserved=reserved, earlier_files=prior,
+                    unavailable_previous_editions=missing, catalogs={
+                        p.name:digest(p.read_bytes()) for p in sorted(catalogs.glob('*.wiki'))})
+    if allow_exhaustion:
+        manifest['stopping'] = dict(requested_period_pairs=pair_count, retained_period_pairs=len(pairs),
+                                    exhausted=len(pairs)<pair_count, eligible_volumes=len(volumes))
+    save(out / 'sources.json', manifest)
     names = ('corpus.json', 'reading.json', 'reader-key.json', 'sources.json', 'fetched-revisions.json')
     save(out / 'source-seal.json', {n:digest((out / n).read_bytes()) for n in names})
     print(f'Sealed {len(pairs)} matched pairs, {len(reading)} targets, {len(corpus)} context rows.', flush=True)

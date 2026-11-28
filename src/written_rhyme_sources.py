@@ -36,8 +36,9 @@ DISPUTED_AUTHORS = {'王樸', '徐鉉'}
 DISPUTED_TITLES = {'奏進欽天曆表', '謝詔撰元宗實錄表'}
 
 
-def period_evidence(raw_catalog, author, page, title, volume):
-    if not 120 <= volume <= 799 or author in DISPUTED_AUTHORS or base_title(title) in DISPUTED_TITLES:
+def period_evidence(raw_catalog, author, page, title, volume, *, bounds=(120,799), markers=TANG_MARK,
+                    later_court=LATER_COURT):
+    if not bounds[0] <= volume <= bounds[1] or author in DISPUTED_AUTHORS or base_title(title) in DISPUTED_TITLES:
         raise ValueError('out of period or disputed source')
     headings = list(re.finditer(r'^([=]+)[ \t]*([^=\n]+?)[ \t]*\1[ \t]*$', raw_catalog, re.M))
     for i, head in enumerate(headings):
@@ -53,8 +54,8 @@ def period_evidence(raw_catalog, author, page, title, volume):
         # dates in a literary title, a different author's note, or body text.
         bio_extent = headings[i+1].start() if i+1 < len(headings) else stop
         bio = raw_catalog[head.end():min(stop, bio_extent)].partition('{{:')[0].strip()
-        match = TANG_MARK.search(bio)
-        if match and not LATER_COURT.search(bio):
+        match = markers.search(bio)
+        if match and not later_court.search(bio):
             passage = re.split('[。；]', bio[:match.start()])[-1] + match[0] + re.split('[。；]', bio[match.end():])[0]
             return dict(marker=match[0], text=passage.strip(), author=author)
     raise ValueError('no author-specific Tang period evidence for this work in its volume')

@@ -1024,3 +1024,70 @@ sbatch "${opts[@]}" --dependency="afterok:$rated" "$job" "$root" "$run" verify
 ```
 
 Read `results/summary.json` for work-averaged accuracy, the number of informative works and pairs under each reading, and the check resampling intact period pairs. `results/evaluation.json` and `results/evaluation-second.json` contain the 999 within-work label shuffles and 10,000 work-level bootstrap draws summarized by endpoint. The frozen `inputs/sources.json` records the editions, author notices and prior exposure at collection.
+
+### Frozen within-work ranking replication
+
+Archive `$SHUNKOU_ROOT/results/rank-replication-u1tb9xkg` contains the 32-work corpus, eight targets per work, both anonymous submissions and all frozen forecasts. The source of the coefficients is `$SHUNKOU_ROOT/results/within-work-rank-hifqn0Ob/results/forecasts.json`. Prediction verifies its checksum and replays the original 128 predictions before scoring fresh text. The models use whole paragraphs, and the short context presented to each editor is linked by the sealed reading key. [Protocol](../research/within-work-replication.md) · [Fresh results](../reports/within-work-replication.md)
+
+To replay the original replication on Gilbreth, set `account` to the Slurm allocation and run in Bash. The per-item data stay in the project directory.
+
+```bash
+root=${SHUNKOU_ROOT:?}
+archive="$root/results/rank-replication-u1tb9xkg"
+run=$(mktemp -d "$root/results/rank-replication-replay-XXXXXXXX")
+mkdir -p "$run"/{inputs,results,logs,seals}
+for name in code readers audit; do ln -s "$archive/$name" "$run/$name"; done
+for name in editions catalog; do ln -s "$archive/inputs/$name" "$run/inputs/$name"; done
+cp "$archive/seals/analysis.sha256" "$run/seals/"
+cp "$archive"/inputs/{corpus,reading,reader-key,sources,fetched-revisions,source-seal}.json "$run/inputs/"
+job="$run/code/hpc/within-work-replication.sbatch"
+opts=(--parsable -A "$account" -p a10 --gres=gpu:1 -t 00:07:00 --chdir="$run" --output="$run/logs/%j.log")
+pred=$(sbatch "${opts[@]}" "$job" "$root" "$run" predict)
+rated=$(sbatch "${opts[@]}" --dependency="afterok:$pred" "$job" "$root" "$run" evaluate)
+sbatch "${opts[@]}" --dependency="afterok:$rated" "$job" "$root" "$run" verify
+```
+
+The replay writes `results/summary.json`. Each reader has independent denominators for each comparison. Uncertainty calculations resample whole works within genres and repeat the analysis with the original period matches kept intact.
+
+The archive also contains a source-only replay in `audit/source-replay.json`. To reproduce the dating sensitivity, copy `$archive/seals/dating.sha256` into the replay’s `seals` directory. After the evaluation job completes, run the archived `audit/hpc/within-work-replication-dates.py` with the replay directory as its argument in the same Gilbreth environment, under Slurm with a GPU and `PYTHONPATH="$run/code"`. This writes `results/dating-sensitivity.json` with the counts and comparisons for each editor after omitting the specified whole period pairs.
+
+## Auditing 7-versus-6 misses and testing written phrasing
+
+The private archive is `$SHUNKOU_ROOT/results/rank-miss-transfer-KhVMoUam`. It contains the pinned Chinese texts and provenance in `inputs/`, the source and prior-pair audits in `audit/`, the model forecasts and work-level evaluations in `results/`, and file fingerprints in `seals/`. The 兮 and semicolon studies have separate forecasts. The former was specified first. The latter was sealed after determining that the original training archive had no matched medial 兮. [Error inventory](../reports/rank-miss-audit.md) · [Transfer study](../reports/rank-miss-transfer.md)
+
+To verify the completed archive, export `SHUNKOU_ROOT` and run these checks on Gilbreth. Replace `YOUR_SLURM_ACCOUNT` with your Gilbreth allocation. The jobs used one GPU on the `a10` partition.
+
+```bash
+run="$SHUNKOU_ROOT/results/rank-miss-transfer-KhVMoUam"
+(cd "$run/code" && sha256sum --quiet -c "$run/seals/sources.sha256" -c "$run/seals/analysis.sha256" -c "$run/seals/supplement.sha256")
+(cd "$run" && sha256sum --quiet -c seals/pre-reading.sha256 -c seals/boundary-pre-join.sha256 -c seals/join.sha256)
+sbatch --account=YOUR_SLURM_ACCOUNT -p a10 --gres=gpu:1 "$run/code/hpc/rank-miss-transfer.sbatch" "$SHUNKOU_ROOT" "$run" verify
+```
+
+The primary batch runner accepts `sources`, `predict`, `evaluate` and `verify`. The supplementary runner accepts `predict` and `evaluate`. Run new forecasts in a fresh study directory. Replaying earlier model comparisons requires the original seven-work training archive and both preceding forecast archives. For evaluation from the pinned packet, retain the sealed reader key and both complete private submissions. Keep the reader directories separate, and verify their checksums before joining. The supplementary evaluation also computes the full-pair source exclusions. Hearing a recitation or reading a passage aloud belongs to the separate listening and production protocols.
+
+## Half-length-weight reversal challenge
+
+Archive `$SHUNKOU_ROOT/results/length-challenge-20261128b` contains the fixed source screen in `screen/inputs`, the selected masked packet and its key in `inputs`, and the separate submissions in `readers`. The full candidate-pair enumeration and the disjoint pairs selected for grading are recorded in `results/flip-pairs.json`. The source draw and scores use pinned editions and existing historical dictionaries on Gilbreth. [Reason for the challenge and decision rule](../research/length-challenge.md) · [Held-out rankings](../reports/length-challenge.md)
+
+For a fresh replay use the archived code, sources, and sealed source-qualification file. The batch phases are `sources`, `score` (all eligible sentences), `predict` (apply source exclusions and seal the challenge), `evaluate` (join two completed blind submissions), and `verify` (independent results recount). For a completed study, the following verifies inputs and reruns the recount with the archived environment.
+
+```bash
+run="$SHUNKOU_ROOT/results/length-challenge-20261128b"
+(cd "$run" && sha256sum --quiet -c seals/pre-reading.sha256 -c seals/qualifications.sha256 -c seals/join.sha256)
+sbatch --account=YOUR_SLURM_ACCOUNT -p a10 --gres=gpu:1 "$run/code/hpc/length-challenge.sbatch" "$SHUNKOU_ROOT" "$run" verify
+```
+
+## Comparing the close reader's shortlist with the numerical scorer
+
+The study directory is `$SHUNKOU_ROOT/results/shortlist-transfer-ESxNcIpj`. The frozen numerical forecasts and the AI close reader’s nominations are in `results/forecasts.json` and `results/shortlist.json`. The two independent reference submissions and the nominator's original submission are in the private `readers` directory. The anonymous works for the close reader and the shuffled reference passages have distinct keys. Historical editions and the exposure audit remain in the study directory. [Prospective design](../research/shortlist-transfer.md) · [Shortlist findings](../reports/shortlist-transfer.md)
+
+The Slurm phases for a new comparison are `sources`, `predict`, `nominate`, `evaluate` and `verify`. Freeze the source qualifications before prediction, then freeze both lists before releasing the two reference packets. The completed study can be checked directly against the three original private submissions.
+
+```bash
+run="$SHUNKOU_ROOT/results/shortlist-transfer-ESxNcIpj"
+(cd "$run" && sha256sum --quiet -c seals/pre-nomination.sha256 -c seals/pre-reference.sha256 -c seals/join.sha256)
+sbatch --account=YOUR_SLURM_ACCOUNT -p a10 --gres=gpu:1 "$run/code/hpc/shortlist-transfer.sbatch" "$SHUNKOU_ROOT" "$run" verify
+```
+
+The verification checks every target, quotation, nomination, reference grade, denominator and paired confidence interval. The strict-source sensitivity identifies the original works by their pinned edition revisions.

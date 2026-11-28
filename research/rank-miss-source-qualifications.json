@@ -1,0 +1,45 @@
+{
+  "study": "rank-miss-transfer-KhVMoUam",
+  "scope": "Source-only review of the sealed holdout before either reading was joined to the forecasts. Retain the original roster for the full-cohort comparison and exclude intact matched pairs for sensitivity.",
+  "strict_omit_period_pairs": [3, 12, 14, 15],
+  "historical_date_omit_period_pairs": [3, 12],
+  "findings": [
+    {
+      "pair": 3,
+      "work": "W06",
+      "witness": 1496756,
+      "catalogue": 8736075,
+      "issue": "The author note dates 劉寬夫's service as investigating censor to 寶應. Both dynastic biographies name his father and place the same office and subsequent promotion in 寶歷, in the later period. The work's own 二年冬 does not name an era.",
+      "primary_source_revisions": [2026320, 2604614]
+    },
+    {
+      "pair": 12,
+      "work": "W24",
+      "witness": 7904441,
+      "catalogue": 505508,
+      "issue": "陳商 passed the examinations in 元和九年. The Old Book of Tang names him and dates the debate over 李石's eastern-capital temple proposal to 會昌五年 (845), in the later period.",
+      "primary_source_revisions": [2693010]
+    },
+    {
+      "pair": 14,
+      "work": "W28",
+      "witness": 1973838,
+      "issue": "This record includes an extended song introduced by 乃為謠曰. Three of the eight targets contain the song. Multiple short literary quotations in other discursive works were retained.",
+      "affected_targets": ["W28-S018", "W28-S021", "W28-S024"]
+    },
+    {
+      "pair": 15,
+      "work": "W30",
+      "witness": 1980074,
+      "catalogue": 8734475,
+      "issue": "The note in the title gives 李華 as an alternative attribution to 李勉. The inscription dates the record to 大曆五年. The paired fu's catalogue note gives 苗芳 as a variant for 苗秀.",
+      "paired_catalogue": 8733573
+    }
+  ],
+  "confirmatory_witnesses": [
+    {"work": "W14", "witness": 1975647, "basis": "李蘧 signs and dates the text 大中十一年. His earlier reference to his uncle's visit in 貞元四年 is retrospective."},
+    {"work": "W16", "witness": 2632079, "basis": "The record begins and ends in 太和六年."},
+    {"work": "W28", "witness": 1973838, "basis": "The opening places the narrated foundation in 元和. The genre problem pertains to an embedded song."}
+  ],
+  "qualification": "Date matching usually rests on the credited author's career. A full replay verifies the screen, while individual documents can preserve different dates and uncertain attributions. A work and its matched counterpart are removed together."
+}

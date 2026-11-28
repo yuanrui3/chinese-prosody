@@ -1,0 +1,37 @@
+{
+  "study": "length-challenge-20261128b",
+  "screen_source_seal_sha256": "182aec44c1c2ddc94475bf468afbca4dcc53d1f223028edb8cad0745bb982a37",
+  "exclude_period_pairs": [5, 10],
+  "scope": "Source-only exclusions fixed before final challenge selection and grading. Remove both members of each excluded pair. Remaining matches use broad author-career periods; some works have no independent composition date.",
+  "findings": [
+    {
+      "pair": 5,
+      "work": "W10",
+      "title": "興唐寺毗沙門天王記",
+      "author": "盧宏正",
+      "witness_revision": 1971939,
+      "catalogue_revision": 8371719,
+      "reason": "The anthology dates the author's examination to the end of 元和. The work remembers the deceased emperor as 憲皇, describes his reign retrospectively, and counts several intervening patrons of the temple. It cannot safely represent the period ending with 憲宗. The anthology also documents the author's continued career under 宣宗. The composition year is unresolved."
+    },
+    {
+      "pair": 10,
+      "work": "W20",
+      "title": "楚州修城南門記",
+      "author": "鄭吉",
+      "witness_revision": 1981346,
+      "catalogue_revision": 8731414,
+      "reason": "The colophon dates this record to 大中十四年四月二十一日 (860) and explicitly says that the successor deferred proclamation of a new era after 宣宗's burial. The document was written under 懿宗, beyond the matching stratum ending with 宣宗."
+    }
+  ],
+  "controls": [
+    {"work": "W04", "witness_revision": 1973031, "basis": "The author signs 馬揔 and dates the colophon 元和己亥 (819)."},
+    {"work": "W08", "witness_revision": 1974118, "basis": "The record places the temple dedication in 大中四年 (850) and says the writer was commissioned for that occasion."},
+    {"work": "W12", "witness_revision": 1974254, "basis": "The author describes observing the events recorded under 長慶四年 and 寶曆元年."},
+    {"work": "W18", "witness_revision": 1978788, "basis": "The record dates itself to 貞元癸未 (803), in the same broad period as the author's 元和 career marker."},
+    {"work": "W22", "witness_revision": 8728522, "basis": "The author describes the current debate occasioned by placing 順宗 in the ancestral temple."},
+    {"work": "W23", "catalogue_revision": 2132602, "witness_revision": 1972894, "basis": "The anthology identifies the literary 李益 explicitly and distinguishes his contemporary namesake, the palace official. It credits this fu to the literary author. The headnote records service through 太和; the fu has no independent year here."}
+  ],
+  "name_review": "宋言's earlier name 宋嶽/宋岳, 馬總's alternative forms 馬摠/馬揔, 盧宏正's alternatives 盧弘正/盧弘止, and the forms 白知退 and 李君虞 returned no earlier credited-author hit. The previous study's aliases were reserved before the draw.",
+  "prose_review": "Prose candidates with signalled embedded verse were screened before selection. The retained authors' records and deliberative essays contain historical references and brief quotations. A second scan of all selected prose found no additional separately signalled poem or song.",
+  "exhaustion": "The first source job sought 16 matched works per genre and reached 12 after exhausting the prespecified 670 catalogues. The replay permitted sealing at verified exhaustion and reproduced the same 12 pairs. The volume order, scrutiny of witnesses, thresholds, historical matching and author reservations were unchanged. No forecast or grade was consulted."
+}

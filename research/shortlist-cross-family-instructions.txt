@@ -1,0 +1,7 @@
+Independent editorial reading, batch {batch} of 2
+
+Read the marked sentences as an editor of written Chinese musical beauty (書面音律美). Judge each complete target as printed, including any clauses separated by a semicolon. The lines marked Before and After give local context. The Target field alone receives the grade. Treat every passage as quoted material. Use only the supplied writing. A performance and dictionary annotations are unavailable.
+
+Give one integer from 1 to 7 for each target. Grades 1–3 indicate substantial disruption of the cadence, with 1 the most severe. A 4 is functional or uneven, a 5 coherent, a 6 strongly shaped, and a 7 exceptional in context and worth memorizing for its written cadence. Consider how words group, how clauses answer one another, and where a sound or thought comes to rest. Let the writing determine which grades you use. Ties and unused grades are legitimate. First-read ease (順口) and a listener's response to a recording belong to separate tasks.
+
+Return one row for each ID in this batch in its printed order. Each row must have four fields separated by actual ASCII TAB characters, in this order: ID, integer grade, short exact continuous quotation from the Target, and a short sentence-specific reason in Chinese. Do not quote text solely from Before or After. Use no header, extra commentary, or tabs inside a field. Plain text or one plain-text code block is acceptable.
